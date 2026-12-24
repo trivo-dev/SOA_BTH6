@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hệ thống bán hàng</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="login" hidden>
+  <form id="login-form" class="card">
+    <h1>Hệ thống bán hàng</h1>
+    <label>Tài khoản <input name="userName" autocomplete="username" required></label>
+    <label>Mật khẩu <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Đăng nhập</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <strong>Hệ thống bán hàng</strong>
+    <nav>
+      <button data-tab="shop">Mua hàng</button>
+      <button data-tab="orders">Đơn hàng</button>
+      <button data-tab="reports">Báo cáo</button>
+      <button data-tab="manage">Kho sản phẩm</button>
+    </nav>
+    <button id="logout" class="link">Đăng xuất</button>
+  </header>
+  <main id="view"></main>
+  <details id="log">
+    <summary>Các API đã gọi (<span id="log-count">0</span>)</summary>
+    <ol id="log-list"></ol>
+  </details>
+</div>
+
+<dialog id="dialog"></dialog>
+<div id="toast" role="status" popover="manual"></div>
+<script src="app.js" type="module"></script>
+</body>
+</html>

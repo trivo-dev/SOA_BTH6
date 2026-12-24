@@ -1,0 +1,717 @@
+{
+  "info": {
+    "name": "BTH6 - Quy trình bán hàng",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chạy lần lượt từ trên xuống (Run collection). Cần chạy python run.py trước."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "auth",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "product",
+      "value": "http://localhost:8001"
+    },
+    {
+      "key": "order",
+      "value": "http://localhost:8002"
+    },
+    {
+      "key": "report",
+      "value": "http://localhost:8003"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "unitPrice",
+      "value": ""
+    },
+    {
+      "key": "stock",
+      "value": ""
+    },
+    {
+      "key": "quantity",
+      "value": "2"
+    },
+    {
+      "key": "cost",
+      "value": "200000"
+    },
+    {
+      "key": "newStock",
+      "value": ""
+    },
+    {
+      "key": "errorOrderId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Đăng nhập và chọn sản phẩm",
+      "item": [
+        {
+          "name": "Đăng nhập",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{auth}}/",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"userName\": \"admin\", \"password\": \"MTIzNDU2\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh sách sản phẩm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{product}}/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "// Chọn sản phẩm đầu tiên còn đủ hàng",
+                  "const p = d.products.find(x => x.quantity >= Number(pm.collectionVariables.get(\"quantity\")));",
+                  "pm.test(\"Có sản phẩm còn đủ hàng\", () => pm.expect(p).to.be.an(\"object\"));",
+                  "pm.collectionVariables.set(\"productId\", p.id);",
+                  "pm.collectionVariables.set(\"unitPrice\", p.price);",
+                  "pm.collectionVariables.set(\"stock\", p.quantity);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Tạo đơn hàng",
+      "item": [
+        {
+          "name": "Tạo đơn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Nguyễn Văn A\",\n  \"customer_email\": \"a@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Đơn chờ xử lý\", () => pm.expect(d.status).to.eql(\"pending\"));",
+                  "pm.collectionVariables.set(\"orderId\", d.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thêm sản phẩm vào đơn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/order_items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{orderId}},\n  \"items\": [\n    {\"product_id\": {{productId}}, \"quantity\": {{quantity}}, \"unit_price\": {{unitPrice}}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Tổng tiền đúng\", () => pm.expect(Number(d.total_amount)).to.eql(Number(pm.collectionVariables.get(\"unitPrice\")) * Number(pm.collectionVariables.get(\"quantity\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trừ số lượng trong kho",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{product}}/products/{{productId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quantity\": {{newStock}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Kho đã trừ\", () => pm.expect(pm.response.json().quantity).to.eql(Number(pm.collectionVariables.get(\"newStock\"))));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"newStock\", Number(pm.collectionVariables.get(\"stock\")) - Number(pm.collectionVariables.get(\"quantity\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Thanh toán và vận chuyển xong",
+      "item": [
+        {
+          "name": "Cập nhật trạng thái đơn",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/orders/{{orderId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"completed\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Đơn hoàn thành\", () => pm.expect(pm.response.json().status).to.eql(\"completed\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Tạo báo cáo",
+      "item": [
+        {
+          "name": "Báo cáo đơn hàng",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{report}}/reports/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{orderId}},\n  \"items\": [\n    {\"product_id\": {{productId}}, \"total_sold\": {{quantity}}, \"revenue\": {{unitPrice}}, \"cost\": {{cost}}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Lợi nhuận đúng\", () => pm.expect(d.profit).to.eql((Number(pm.collectionVariables.get(\"unitPrice\")) - Number(pm.collectionVariables.get(\"cost\"))) * Number(pm.collectionVariables.get(\"quantity\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Báo cáo sản phẩm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{report}}/reports/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{orderId}},\n  \"items\": [\n    {\"product_id\": {{productId}}, \"total_sold\": {{quantity}}, \"revenue\": {{unitPrice}}, \"cost\": {{cost}}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"Tồn kho khớp\", () => pm.expect(d.products[0].stock_quantity).to.eql(Number(pm.collectionVariables.get(\"newStock\"))));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Thống kê bán hàng",
+      "item": [
+        {
+          "name": "Thống kê đơn hàng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{report}}/reports/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Có đơn vừa bán\", () => pm.expect(pm.response.json().orders.map(o => o.order_id)).to.include(Number(pm.collectionVariables.get(\"orderId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết một đơn",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{report}}/reports/orders/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Đúng đơn\", () => pm.expect(pm.response.json().order_id).to.eql(Number(pm.collectionVariables.get(\"orderId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thống kê sản phẩm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{report}}/reports/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chi tiết một sản phẩm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{report}}/reports/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Đúng sản phẩm\", () => pm.expect(pm.response.json().product_id).to.eql(Number(pm.collectionVariables.get(\"productId\"))));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Trường hợp lỗi",
+      "item": [
+        {
+          "name": "Thiếu token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{order}}/orders",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn đã hoàn thành không thêm được sản phẩm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/order_items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{orderId}},\n  \"items\": [\n    {\"product_id\": {{productId}}, \"quantity\": {{quantity}}, \"unit_price\": {{unitPrice}}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo đơn thử lỗi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"customer_name\": \"Đơn thử lỗi\", \"customer_email\": \"test@example.com\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"errorOrderId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đặt quá số lượng tồn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/order_items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"order_id\": {{errorOrderId}}, \"items\": [{\"product_id\": {{productId}}, \"quantity\": 1000000, \"unit_price\": {{unitPrice}}}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sai giá sản phẩm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/order_items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"order_id\": {{errorOrderId}}, \"items\": [{\"product_id\": {{productId}}, \"quantity\": 1, \"unit_price\": 1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đơn trống không hoàn thành được",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/orders/{{errorOrderId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"completed\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Báo cáo đơn chưa hoàn thành",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{report}}/reports/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"order_id\": {{errorOrderId}}, \"items\": [{\"product_id\": {{productId}}, \"total_sold\": 1, \"revenue\": 1, \"cost\": 1}]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hủy đơn thử lỗi",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{order}}/orders/{{errorOrderId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"canceled\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
